@@ -47,6 +47,10 @@ class _HomePageState extends State<HomePage> {
   static const _channel = MethodChannel('media_saver/downloads');
   static const _apiKey = 'media_saver_api_url';
   static const _tokenKey = 'media_saver_api_token';
+  // Preconfigured resolver for fresh installs. These values are bundled in the APK.
+  // Treat the API key as public because APK contents can be inspected.
+  static const _defaultResolverUrl = 'https://cobalt-tools-production-76e876f9.up.railway.app';
+  static const _defaultResolverApiKey = '9000';
   final _urlController = TextEditingController();
   final _apiController = TextEditingController();
   final _tokenController = TextEditingController();
@@ -67,8 +71,14 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
     if (mounted) {
-      _apiController.text = prefs.getString(_apiKey) ?? '';
-      _tokenController.text = prefs.getString(_tokenKey) ?? '';
+      final savedUrl = prefs.getString(_apiKey);
+      final savedToken = prefs.getString(_tokenKey);
+      _apiController.text = (savedUrl == null || savedUrl.trim().isEmpty)
+          ? _defaultResolverUrl
+          : savedUrl;
+      _tokenController.text = (savedToken == null || savedToken.trim().isEmpty)
+          ? _defaultResolverApiKey
+          : savedToken;
     }
   }
 
@@ -305,13 +315,13 @@ class _HomePageState extends State<HomePage> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Resolver settings', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            const Text('Social-media links need a resolver server. The app cannot download a TikTok/Instagram/YouTube page directly. Deploy your own Cobalt-compatible server, or ask its owner for the server URL and API key.'),
+            const Text('The app is preconfigured to use its supplied Cobalt-compatible resolver. You normally do not need to change these values. If the server owner changes the address or key, update them here.'),
             const SizedBox(height: 14),
             TextField(controller: _apiController, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Resolver server URL', hintText: 'https://your-server.example')),
             const SizedBox(height: 10),
             TextField(controller: _tokenController, obscureText: true, decoration: const InputDecoration(labelText: 'API key (optional)', hintText: 'Only if your server owner gave you one')),
             const SizedBox(height: 8),
-            const Text('Use the server base URL only (for example, https://your-server.example). Do not enter a social-media URL here.', style: TextStyle(fontSize: 12)),
+            const Text('Use the server base URL only. The bundled API key is included in the APK and is not secret; anyone who extracts the app may be able to read it.', style: TextStyle(fontSize: 12)),
             const SizedBox(height: 8),
             const SelectableText('Hosting guide: https://github.com/imputnet/cobalt/blob/main/docs/run-an-instance.md', style: TextStyle(fontSize: 12)),
             const SizedBox(height: 14),
@@ -352,7 +362,7 @@ class _HomePageState extends State<HomePage> {
           Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(_savedName != null ? Icons.check_circle_rounded : Icons.info_outline_rounded, color: _savedName != null ? Colors.green : scheme.primary), const SizedBox(width: 12), Expanded(child: Text(_status, style: const TextStyle(height: 1.4)))])),
           if (_savedName != null) ...[const SizedBox(height: 12), Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Text('Downloaded file', style: TextStyle(fontWeight: FontWeight.bold)), const SizedBox(height: 6), Text(_savedName!), if (_savedUri != null) Text(_savedUri!, style: Theme.of(context).textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis)]))],
           const SizedBox(height: 24), const Text('Important', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)), const SizedBox(height: 8),
-          Text('Social links need a configured resolver server. Tap Settings to add your own Cobalt-compatible server. Public posts only; private, deleted, age-restricted or otherwise protected content may not be available. Only save media you own or have permission to download, and follow the platform terms.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.45)),
+          Text('The app is configured to use its supplied resolver server. Public posts only; private, deleted, age-restricted or otherwise protected content may not be available. Only save media you own or have permission to download, and follow the platform terms.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, height: 1.45)),
         ]),
       ),
     );
