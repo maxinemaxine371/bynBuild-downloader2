@@ -46,8 +46,10 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   static const _channel = MethodChannel('media_saver/downloads');
   static const _apiKey = 'media_saver_api_url';
+  static const _tokenKey = 'media_saver_api_token';
   final _urlController = TextEditingController();
   final _apiController = TextEditingController();
+  final _tokenController = TextEditingController();
   bool _busy = false;
   double? _progress;
   String _mode = 'video';
@@ -64,19 +66,23 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    if (mounted) _apiController.text = prefs.getString(_apiKey) ?? '';
+    if (mounted) {
+      _apiController.text = prefs.getString(_apiKey) ?? '';
+      _tokenController.text = prefs.getString(_tokenKey) ?? '';
+    }
   }
 
   @override
   void dispose() {
     _urlController.dispose();
     _apiController.dispose();
+    _tokenController.dispose();
     super.dispose();
   }
 
   String? _platformFor(Uri uri) {
     final host = uri.host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
-    if (['tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].contains(host)) return 'TikTok';
+    if (host == 'tiktok.com' || host.endsWith('.tiktok.com')) return 'TikTok';
     if (host == 'facebook.com' || host == 'fb.watch' || host.endsWith('.facebook.com')) return 'Facebook';
     if (host == 'instagram.com' || host.endsWith('.instagram.com')) return 'Instagram';
     if (host == 'youtube.com' || host == 'youtu.be' || host.endsWith('.youtube.com')) return 'YouTube';
@@ -98,7 +104,7 @@ class _HomePageState extends State<HomePage> {
     if (suggested != null && suggested.trim().isNotEmpty) return _safeFilename(suggested.trim());
     final uri = Uri.tryParse(url);
     final segments = uri?.pathSegments ?? const <String>[];
-    final last = segments.isEmpty ? '' : Uri.decodeComponent(segments.last);
+    final last = segments.isEmpty ? '' : segments.last;
     return _safeFilename(last.contains('.') ? last : 'media_${DateTime.now().millisecondsSinceEpoch}.mp4');
   }
 
@@ -133,7 +139,7 @@ class _HomePageState extends State<HomePage> {
       if (platform != null) {
         final apiText = _apiController.text.trim().replaceAll(RegExp(r'/+$'), '');
         if (apiText.isEmpty) {
-          throw const FormatException('Add your media resolver server address in Settings first. The app needs a configured resolver to process social-media links.');
+          throw const FormatException('No resolver server is configured. Open Settings → Resolver server URL. You must deploy a Cobalt-compatible server or get its URL from the server owner; the app cannot create a server automatically.');
         }
         final apiUri = Uri.tryParse(apiText);
         if (apiUri == null || !apiUri.hasScheme || apiUri.host.isEmpty || !['https', 'http'].contains(apiUri.scheme)) {
@@ -141,10 +147,17 @@ class _HomePageState extends State<HomePage> {
         }
         final resolverResponse = await http.post(
           apiUri.replace(path: '${apiUri.path}/'.replaceAll('//', '/')),
-          headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            if (_tokenController.text.trim().isNotEmpty)
+              'Authorization': 'Api-Key ${_tokenController.text.trim()}',
+          },
           body: jsonEncode({
             'url': raw,
             'downloadMode': _mode == 'audio' ? 'audio' : 'auto',
+            if (_mode == 'audio') 'audioFormat': 'mp3',
+            if (_mode == 'audio') 'audioBitrate': '128',
             'videoQuality': '720',
             'youtubeVideoCodec': 'h264',
             'filenameStyle': 'basic',
@@ -276,6 +289,7 @@ class _HomePageState extends State<HomePage> {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_apiKey, value);
+    await prefs.setString(_tokenKey, _tokenController.text.trim());
     if (mounted) {
       Navigator.pop(context);
       setState(() => _status = value.isEmpty ? 'Resolver address cleared.' : 'Resolver server address saved.');
@@ -291,9 +305,15 @@ class _HomePageState extends State<HomePage> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Resolver settings', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            const Text('Enter the URL of your own Cobalt-compatible resolver server. The app does not use an unapproved public resolver.'),
+            const Text('Social-media links need a resolver server. The app cannot download a TikTok/Instagram/YouTube page directly. Deploy your own Cobalt-compatible server, or ask its owner for the server URL and API key.'),
             const SizedBox(height: 14),
-            TextField(controller: _apiController, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Resolver server URL', hintText: 'https://your-resolver.example')),
+            TextField(controller: _apiController, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Resolver server URL', hintText: 'https://your-server.example')),
+            const SizedBox(height: 10),
+            TextField(controller: _tokenController, obscureText: true, decoration: const InputDecoration(labelText: 'API key (optional)', hintText: 'Only if your server owner gave you one')),
+            const SizedBox(height: 8),
+            const Text('Use the server base URL only (for example, https://your-server.example). Do not enter a social-media URL here.', style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 8),
+            const SelectableText('Hosting guide: https://github.com/imputnet/cobalt/blob/main/docs/run-an-instance.md', style: TextStyle(fontSize: 12)),
             const SizedBox(height: 14),
             SizedBox(width: double.infinity, child: FilledButton(onPressed: _saveResolver, child: const Text('Save server'))),
           ]),

@@ -18,8 +18,9 @@ Social-media page URLs are not direct MP4/MP3 files. This app now detects the su
 
 1. Deploy your own Cobalt API instance by following the official instructions: https://github.com/imputnet/cobalt
 2. Configure the instance and enable the services you want. See the API docs: https://github.com/imputnet/cobalt/blob/main/docs/api.md
-3. Build/install this app, open Settings, and enter the base URL of your resolver (for example `https://media-resolver.example`). Do not add `/` at the end; the app sends POST requests to the root endpoint.
-4. Paste a supported social link, choose Video or Audio, and tap Download.
+3. Deploy the server so it has a public HTTPS address. Build/install this app, open Settings, and enter the server base URL (for example `https://media-resolver.example`). Do not enter a social-media URL. The app sends `POST /` requests to this address.
+4. If the server owner enabled Cobalt API-key authentication, enter the API key in the optional API key field. The app sends it as `Authorization: Api-Key ...`.
+5. Paste a supported social link, choose Video or Audio, and tap Download.
 
 The resolver URL is stored locally on the device. Do not use a resolver you do not trust; it receives the URLs you submit.
 
@@ -34,3 +35,8 @@ Push this project to GitHub. The included Actions workflow generates the Android
 ## Legal and platform notes
 
 Use only for media you own or are authorized to save. The app does not bypass DRM, account restrictions, paywalls, or private-post access controls. Platform access and download support can change at any time.
+
+
+## Why the resolver error appears
+
+The resolver address field is empty by default because this project does not include a hosted backend. A Flutter APK cannot resolve social-media pages by itself. You must deploy a Cobalt-compatible API (or obtain permission to use an existing instance) and enter its base URL in Settings. There is no universal public resolver URL that can safely or reliably be hard-coded. The hosting guide above explains the official Docker Compose deployment. The app also supports an optional API key for instances that require authentication.
